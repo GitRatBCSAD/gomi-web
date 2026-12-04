@@ -5,15 +5,15 @@ import { useEffect, useState, type JSX } from "react";
 import * as v from "valibot";
 
 import { AnalysisLoadingScreen, stepLabel } from "@/components/analysis-loading-screen";
-import type { UserProfile } from "@/components/navbar";
 import { OnboardingTour, startOnboardingDriverTour } from "@/components/onboarding-tour";
 import { TourTriggerButton } from "@/components/tour-trigger-button";
 import { H1, H2, P } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BACKEND_URL, GITHUB_APP_NAME } from "@/lib/env";
+import { GITHUB_APP_NAME } from "@/lib/env";
 import {
 	analyzeRepository,
+	authMeQueryOptions,
 	getAnalysisQueryOptions,
 	getAnalyzedRepositories,
 	getJobStatus,
@@ -23,21 +23,6 @@ import {
 import { isAtRisk, RISK_BANDS, riskBand, riskScale } from "@/lib/interpret";
 
 type RepoFilter = "all" | "unanalyzed" | "analyzed";
-
-const authMeQueryOptions = {
-	queryKey: ["authMe"],
-	queryFn: async (): Promise<UserProfile | null> => {
-		try {
-			const res = await fetch(`${BACKEND_URL}/auth/me`, { credentials: "include" });
-			if (!res.ok) return null;
-			const body = await res.json();
-			return body.data;
-		} catch {
-			return null;
-		}
-	},
-	staleTime: 60 * 1000,
-};
 
 const SearchSchema = v.object({
 	code: v.optional(v.string()),

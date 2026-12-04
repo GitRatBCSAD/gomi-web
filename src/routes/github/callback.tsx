@@ -7,6 +7,7 @@ import * as v from "valibot";
 import { P } from "@/components/typography";
 import { ApiResponseSchema } from "@/lib/api";
 import { BACKEND_URL } from "@/lib/env";
+import { authMeQueryOptions } from "@/lib/github/api";
 
 const SearchSchema = v.object({
 	code: v.string(),
@@ -44,17 +45,8 @@ function RouteComponent(): JSX.Element {
 
 				v.parse(ApiResponseSchema(v.object({ isNewUser: v.boolean() })), data);
 
-				await queryClient.fetchQuery({
-					queryKey: ["authMe"],
-					queryFn: async () => {
-						const res = await fetch(`${BACKEND_URL}/auth/me`, {
-							credentials: "include",
-						});
-						if (!res.ok) return null;
-						const body = await res.json();
-						return body.data;
-					},
-				});
+				// staleTime 0: the cache may hold a pre-login null.
+				await queryClient.fetchQuery({ ...authMeQueryOptions, staleTime: 0 });
 
 				await navigate({ to: "/repositories" });
 			} catch (err) {

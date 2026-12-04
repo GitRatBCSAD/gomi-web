@@ -5,6 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import type { JSX } from "react/jsx-runtime";
 
 import { BACKEND_URL } from "@/lib/env";
+import { authMeQueryOptions } from "@/lib/github/api";
 import { useTheme } from "@/lib/theme";
 
 export interface UserProfile {
@@ -31,20 +32,7 @@ export function Navbar(): JSX.Element {
 		return () => document.removeEventListener("mousedown", handleClickOutside);
 	}, []);
 
-	const { data: userProfile } = useQuery<UserProfile | null>({
-		queryKey: ["authMe"],
-		queryFn: async () => {
-			try {
-				const res = await fetch(`${BACKEND_URL}/auth/me`, { credentials: "include" });
-				if (!res.ok) return null;
-				const body = await res.json();
-				return body.data;
-			} catch {
-				return null;
-			}
-		},
-		staleTime: 60 * 1000,
-	});
+	const { data: userProfile } = useQuery(authMeQueryOptions);
 
 	const isAuthenticated = !!userProfile;
 

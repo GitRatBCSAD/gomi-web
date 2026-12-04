@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import * as v from "valibot";
 
+import type { UserProfile } from "@/components/navbar";
+
 import { ApiResponseSchema } from "../api";
 import { BACKEND_URL } from "../env";
 import {
@@ -13,6 +15,21 @@ import {
 	type JobStatus,
 	type RepositoriesResponse,
 } from "./model";
+
+export const authMeQueryOptions = queryOptions({
+	queryKey: ["authMe"],
+	queryFn: async (): Promise<UserProfile | null> => {
+		try {
+			const res = await fetch(`${BACKEND_URL}/auth/me`, { credentials: "include" });
+			if (!res.ok) return null;
+			const body = await res.json();
+			return body.data;
+		} catch {
+			return null;
+		}
+	},
+	staleTime: 60 * 1000,
+});
 
 export async function getRepositories(forceRefresh?: boolean): Promise<RepositoriesResponse> {
 	const url = forceRefresh
