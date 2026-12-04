@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { Outlet, createRootRouteWithContext } from "@tanstack/react-router";
+import { Outlet, createRootRouteWithContext, useRouterState } from "@tanstack/react-router";
 
 import "../styles.css";
 import { Navbar } from "@/components/navbar";
@@ -13,11 +13,15 @@ export const Route = createRootRouteWithContext<{
 });
 
 function RootComponent() {
+	const pathname = useRouterState({ select: (s) => s.location.pathname });
+
 	return (
 		<ThemeProvider>
 			<TooltipProvider>
 				<div className="flex min-h-screen flex-col pt-[4.5rem]">
-					<Outlet />
+					<div key={pathname} className="gomi-fade-in flex flex-1 flex-col">
+						<Outlet />
+					</div>
 
 					<Navbar />
 
