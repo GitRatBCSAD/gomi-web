@@ -1,19 +1,26 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { GithubIcon } from "lucide-react";
+import { useEffect } from "react";
 
 import { LandingScanBg } from "@/components/landing-scan-bg";
 import { H1, P } from "@/components/typography";
-import { BACKEND_URL, CLIENT_URL, GITHUB_CLIENT_ID } from "@/lib/env";
+import { CLIENT_URL, GITHUB_CLIENT_ID } from "@/lib/env";
+import { authMeQueryOptions } from "@/lib/github/api";
 
 export const Route = createFileRoute("/")({
 	component: Home,
-	beforeLoad: async () => {
-		const res = await fetch(`${BACKEND_URL}/auth/me`, { credentials: "include" });
-		if (res.ok) throw redirect({ to: "/repositories" });
-	},
 });
 
 function Home() {
+	const navigate = useNavigate();
+	const { data: userProfile } = useQuery(authMeQueryOptions);
+
+	// Render the landing page right away; signed-in users are redirected once /auth/me resolves.
+	useEffect(() => {
+		if (userProfile) navigate({ to: "/repositories", replace: true });
+	}, [userProfile, navigate]);
+
 	const redirectUri = `${CLIENT_URL}/github/callback`;
 	const authUrl = `https://github.com/login/oauth/authorize?client_id=${GITHUB_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=repo`;
 
