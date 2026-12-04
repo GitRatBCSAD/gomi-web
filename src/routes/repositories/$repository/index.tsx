@@ -3,6 +3,7 @@ import { createFileRoute, redirect, Link, useRouter } from "@tanstack/react-rout
 import { useEffect, useMemo, useState, type JSX } from "react";
 
 import { stepLabel } from "@/components/analysis-loading-screen";
+import { AnalysisSkeleton } from "@/components/page-skeletons";
 import { RepoDriverTour, startRepoDriverTour } from "@/components/repo-driver-tour";
 import { TourTriggerButton } from "@/components/tour-trigger-button";
 import { H1, H2, P } from "@/components/typography";
@@ -22,6 +23,7 @@ const REPO_TOUR_KEY = "gomi:repo_detail_tour_seen";
 
 export const Route = createFileRoute("/repositories/$repository/")({
 	component: RouteComponent,
+	pendingComponent: AnalysisSkeleton,
 	loader: async ({ params, context }) => {
 		try {
 			return await context.queryClient.ensureQueryData(

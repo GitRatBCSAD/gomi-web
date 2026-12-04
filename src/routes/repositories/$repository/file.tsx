@@ -4,6 +4,7 @@ import { useMemo, useState, type JSX } from "react";
 import * as v from "valibot";
 
 import { FileAnalysisTour, startFileAnalysisDriverTour } from "@/components/file-analysis-tour";
+import { AnalysisSkeleton } from "@/components/page-skeletons";
 import { RiskLabel } from "@/components/risk-label";
 import { TourTriggerButton } from "@/components/tour-trigger-button";
 import { H1, P } from "@/components/typography";
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/repositories/$repository/file")({
 	validateSearch: v.object({ path: v.string() }),
 	loaderDeps: ({ search }) => ({ path: search.path }),
 	component: RouteComponent,
+	pendingComponent: AnalysisSkeleton,
 	loader: async ({ params, deps, context }) => {
 		let analysis;
 		try {

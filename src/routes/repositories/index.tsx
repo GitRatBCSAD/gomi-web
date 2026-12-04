@@ -6,6 +6,7 @@ import * as v from "valibot";
 
 import { AnalysisLoadingScreen, stepLabel } from "@/components/analysis-loading-screen";
 import { OnboardingTour, startOnboardingDriverTour } from "@/components/onboarding-tour";
+import { RepositoriesSkeleton } from "@/components/page-skeletons";
 import { TourTriggerButton } from "@/components/tour-trigger-button";
 import { H1, H2, P } from "@/components/typography";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ const SearchSchema = v.object({
 export const Route = createFileRoute("/repositories/")({
 	validateSearch: SearchSchema,
 	component: RouteComponent,
+	pendingComponent: RepositoriesSkeleton,
 	beforeLoad: async ({ context }) => {
 		const profile = await context.queryClient.ensureQueryData(authMeQueryOptions);
 		if (!profile) throw redirect({ to: "/" });
@@ -182,15 +184,7 @@ function RouteComponent(): JSX.Element {
 			return cachedB - cachedA;
 		});
 
-	if (repositoriesQuery.isLoading) {
-		return (
-			<div className="flex min-h-[60vh] flex-1 items-center justify-center">
-				<P className="text-muted-foreground animate-pulse text-sm tracking-widest uppercase">
-					Loading repositories...
-				</P>
-			</div>
-		);
-	}
+	if (repositoriesQuery.isLoading) return <RepositoriesSkeleton />;
 
 	return (
 		<>
