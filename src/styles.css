@@ -34,21 +34,21 @@
 	font-family: "Fira Mono";
 	font-weight: 400;
 	font-display: swap;
-	src: url("/fonts/Fira_Mono/FiraMono-Regular.ttf") format("truetype");
+	src: url("/fonts/Fira_Mono/FiraMono-Regular.woff2") format("woff2");
 }
 
 @font-face {
 	font-family: "Fira Mono";
 	font-weight: 500;
 	font-display: swap;
-	src: url("/fonts/Fira_Mono/FiraMono-Medium.ttf") format("truetype");
+	src: url("/fonts/Fira_Mono/FiraMono-Medium.woff2") format("woff2");
 }
 
 @font-face {
 	font-family: "Fira Mono";
 	font-weight: 700;
 	font-display: swap;
-	src: url("/fonts/Fira_Mono/FiraMono-Bold.ttf") format("truetype");
+	src: url("/fonts/Fira_Mono/FiraMono-Bold.woff2") format("woff2");
 }
 
 @custom-variant dark (&:is(.dark *));
