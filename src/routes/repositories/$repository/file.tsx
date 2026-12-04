@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
-import { useMemo, useState, type JSX } from "react";
+import { lazy, Suspense, useMemo, useState, type JSX } from "react";
 import * as v from "valibot";
 
 import { FileAnalysisTour, startFileAnalysisDriverTour } from "@/components/file-analysis-tour";
@@ -9,6 +9,7 @@ import { RiskLabel } from "@/components/risk-label";
 import { TourTriggerButton } from "@/components/tour-trigger-button";
 import { H1, P } from "@/components/typography";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getAnalysisQueryOptions } from "@/lib/github/api";
 import { RISK_BANDS, riskBand, riskScale, riskSuggestions, summarizeFile } from "@/lib/interpret";
@@ -18,8 +19,14 @@ import { ComplexityMetricsCard } from "./-components/file-analysis/complexity-me
 import { DriftGuidanceBanner } from "./-components/file-analysis/drift-guidance-banner";
 import { RiskMeter } from "./-components/file-analysis/risk-meter";
 import { RootCauseCard } from "./-components/file-analysis/root-cause-card";
-import { SentimentTrajectoryCard } from "./-components/file-analysis/sentiment-trajectory-card";
 import { ShapBreakdownCard } from "./-components/file-analysis/shap-breakdown-card";
+
+// Lazy: the card is the only consumer of recharts, which is most of this route's bundle.
+const SentimentTrajectoryCard = lazy(() =>
+	import("./-components/file-analysis/sentiment-trajectory-card").then((m) => ({
+		default: m.SentimentTrajectoryCard,
+	})),
+);
 
 type FileView = "simple" | "detailed";
 
@@ -141,7 +148,9 @@ function RouteComponent(): JSX.Element {
 			</Card>
 
 			{/* Always shown: the trend is the core early-detection signal (see Ch. 3). */}
-			<SentimentTrajectoryCard file={file} id="tour-file-sentiment" />
+			<Suspense fallback={<Skeleton id="tour-file-sentiment" className="h-72 w-full rounded-lg" />}>
+				<SentimentTrajectoryCard file={file} id="tour-file-sentiment" />
+			</Suspense>
 
 			{view === "detailed" && (
 				<>
