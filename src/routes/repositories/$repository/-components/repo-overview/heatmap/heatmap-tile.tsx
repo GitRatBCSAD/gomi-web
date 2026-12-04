@@ -83,7 +83,8 @@ export function Tile(props: {
 				align="center"
 				className="bg-popover text-popover-foreground flex max-w-[18rem] flex-col items-start gap-2 border p-3"
 			>
-				<div className="min-w-0">
+				{/* w-full: a nowrap child makes the flex item as wide as its text, so truncate never kicks in. */}
+				<div className="w-full min-w-0">
 					<P className="truncate text-sm font-semibold">{name}</P>
 					{dir && (
 						<P className="text-muted-foreground truncate font-mono text-xs">{dir}</P>
