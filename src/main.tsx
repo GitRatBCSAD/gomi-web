@@ -23,11 +23,9 @@ declare module "@tanstack/react-router" {
 
 const rootElement = document.getElementById("app")!;
 
-if (!rootElement.innerHTML) {
-	const root = ReactDOM.createRoot(rootElement);
-	root.render(
-		<QueryClientProvider client={queryClient}>
-			<RouterProvider router={router} />
-		</QueryClientProvider>,
-	);
-}
+// createRoot clears the inline splash from index.html on first render.
+ReactDOM.createRoot(rootElement).render(
+	<QueryClientProvider client={queryClient}>
+		<RouterProvider router={router} />
+	</QueryClientProvider>,
+);
