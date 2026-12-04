@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { JSX } from "react/jsx-runtime";
 import * as v from "valibot";
 
-import { P } from "@/components/typography";
+import { H2, P } from "@/components/typography";
+import { Button } from "@/components/ui/button";
 import { ApiResponseSchema } from "@/lib/api";
 import { BACKEND_URL } from "@/lib/env";
 import { authMeQueryOptions } from "@/lib/github/api";
@@ -23,6 +24,7 @@ function RouteComponent(): JSX.Element {
 	const search = Route.useSearch();
 	const queryClient = useQueryClient();
 	const hasFired = useRef(false);
+	const [failed, setFailed] = useState(false);
 
 	useEffect(() => {
 		if (hasFired.current || !search.code) return;
@@ -38,7 +40,7 @@ function RouteComponent(): JSX.Element {
 				});
 				if (!res.ok) {
 					console.error("Auth callback failed:", res.statusText);
-					await navigate({ to: "/" });
+					setFailed(true);
 					return;
 				}
 				const data = await res.json();
@@ -51,12 +53,24 @@ function RouteComponent(): JSX.Element {
 				await navigate({ to: "/repositories" });
 			} catch (err) {
 				console.error("Auth callback error:", err);
-				await navigate({ to: "/" });
+				setFailed(true);
 			}
 		}
 
 		exchangeCode();
 	}, [search.code, queryClient, navigate]);
+
+	if (failed) {
+		return (
+			<div className="mx-auto flex min-h-[60vh] max-w-xl flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+				<H2>Sign-in failed</H2>
+				<P className="text-muted-foreground">
+					We couldn&apos;t sign you in with GitHub. Please try again.
+				</P>
+				<Button onClick={() => navigate({ to: "/" })}>Back to home</Button>
+			</div>
+		);
+	}
 
 	return (
 		<div className="flex min-h-[60vh] flex-1 items-center justify-center">
