@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { LockIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, LockIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { useEffect, useState, type JSX } from "react";
 import * as v from "valibot";
 
@@ -58,6 +58,7 @@ interface PendingJob {
 }
 
 const GUIDE_SEEN_KEY = "gomi:guide-seen";
+const PAGE_SIZE = 10;
 
 function RepoVerdict({ fullName }: { fullName: string }): JSX.Element {
 	const { data } = useQuery(getAnalysisQueryOptions(fullName));
@@ -79,6 +80,7 @@ function RepoVerdict({ fullName }: { fullName: string }): JSX.Element {
 function RouteComponent(): JSX.Element {
 	const [search, setSearch] = useState("");
 	const [filter, setFilter] = useState<RepoFilter>("all");
+	const [page, setPage] = useState(1);
 	const [showOnboarding, setShowOnboarding] = useState(
 		() => localStorage.getItem(GUIDE_SEEN_KEY) !== "1",
 	);
@@ -184,6 +186,11 @@ function RouteComponent(): JSX.Element {
 			return cachedB - cachedA;
 		});
 
+	// Clamp: the list can shrink under us (refetch, analyzed set changing).
+	const pageCount = Math.max(1, Math.ceil(repos.length / PAGE_SIZE));
+	const currentPage = Math.min(page, pageCount);
+	const pagedRepos = repos.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
 	if (repositoriesQuery.isLoading) return <RepositoriesSkeleton />;
 
 	return (
@@ -279,13 +286,19 @@ function RouteComponent(): JSX.Element {
 									: "Search repositories"
 							}
 							value={search}
-							onChange={(e) => setSearch(e.target.value)}
+							onChange={(e) => {
+								setSearch(e.target.value);
+								setPage(1);
+							}}
 							disabled={notInstalled}
 						/>
 						<SearchIcon className="text-muted-foreground size-4" />
 					</div>
 
-					<Tabs value={filter} onValueChange={(v) => setFilter(v as RepoFilter)}>
+					<Tabs value={filter} onValueChange={(v) => {
+							setFilter(v as RepoFilter);
+							setPage(1);
+						}}>
 						<TabsList>
 							<TabsTrigger value="all">All</TabsTrigger>
 							<TabsTrigger value="unanalyzed">Unanalyzed</TabsTrigger>
@@ -297,7 +310,7 @@ function RouteComponent(): JSX.Element {
 				<ul
 					className={`divide-border bg-card w-full divide-y overflow-hidden rounded-lg border ${notInstalled ? "pointer-events-none opacity-40" : ""}`}
 				>
-					{repos.map((repo, idx) => {
+					{pagedRepos.map((repo, idx) => {
 						const cached = analyzedSet.has(String(repo.id));
 						const [owner, name] = repo.fullName.split("/");
 						const isBusy = analyzeMutation.isPending || pendingJob !== null;
@@ -432,6 +445,41 @@ function RouteComponent(): JSX.Element {
 						</li>
 					)}
 				</ul>
+
+				{repos.length > PAGE_SIZE && (
+					<nav
+						aria-label="Repository pages"
+						className="flex w-full items-center justify-between gap-3"
+					>
+						<P className="text-muted-foreground text-sm">
+							{(currentPage - 1) * PAGE_SIZE + 1}&ndash;
+							{Math.min(currentPage * PAGE_SIZE, repos.length)} of {repos.length}
+						</P>
+						<div className="flex items-center gap-2">
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={currentPage === 1}
+								onClick={() => setPage(currentPage - 1)}
+							>
+								<ChevronLeftIcon />
+								Previous
+							</Button>
+							<P className="text-muted-foreground text-sm">
+								Page {currentPage} of {pageCount}
+							</P>
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={currentPage === pageCount}
+								onClick={() => setPage(currentPage + 1)}
+							>
+								Next
+								<ChevronRightIcon />
+							</Button>
+						</div>
+					</nav>
+				)}
 
 				{confirmAction && (
 					<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
