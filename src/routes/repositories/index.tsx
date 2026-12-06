@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon, LockIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import {
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	LockIcon,
+	SearchIcon,
+	SettingsIcon,
+} from "lucide-react";
 import { useEffect, useState, type JSX } from "react";
 import * as v from "valibot";
 
@@ -302,10 +308,13 @@ function RouteComponent(): JSX.Element {
 						<SearchIcon className="text-muted-foreground size-4" />
 					</div>
 
-					<Tabs value={filter} onValueChange={(v) => {
+					<Tabs
+						value={filter}
+						onValueChange={(v) => {
 							setFilter(v as RepoFilter);
 							setPage(1);
-						}}>
+						}}
+					>
 						<TabsList>
 							<TabsTrigger value="all">All</TabsTrigger>
 							<TabsTrigger value="unanalyzed">Unanalyzed</TabsTrigger>

@@ -16,7 +16,9 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
 	return (
 		<div className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-xl flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
 			<H2>Something went wrong</H2>
-			<P className="text-muted-foreground">{error.message || "An unexpected error occurred."}</P>
+			<P className="text-muted-foreground">
+				{error.message || "An unexpected error occurred."}
+			</P>
 			<Button onClick={reset}>Try again</Button>
 		</div>
 	);

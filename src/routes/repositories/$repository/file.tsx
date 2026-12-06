@@ -148,7 +148,9 @@ function RouteComponent(): JSX.Element {
 			</Card>
 
 			{/* Always shown: the trend is the core early-detection signal (see Ch. 3). */}
-			<Suspense fallback={<Skeleton id="tour-file-sentiment" className="h-72 w-full rounded-lg" />}>
+			<Suspense
+				fallback={<Skeleton id="tour-file-sentiment" className="h-72 w-full rounded-lg" />}
+			>
 				<SentimentTrajectoryCard file={file} id="tour-file-sentiment" />
 			</Suspense>
 
