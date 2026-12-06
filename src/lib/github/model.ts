@@ -97,5 +97,6 @@ export const JobStatusSchema = v.object({
 	current_file: v.optional(v.string()),
 	result: v.optional(AnalysisResultSchema),
 	error: v.optional(v.string()),
+	queue_position: v.optional(v.number()),
 });
 export type JobStatus = v.InferOutput<typeof JobStatusSchema>;

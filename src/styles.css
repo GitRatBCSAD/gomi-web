@@ -34,21 +34,21 @@
 	font-family: "Fira Mono";
 	font-weight: 400;
 	font-display: swap;
-	src: url("/fonts/Fira_Mono/FiraMono-Regular.ttf") format("truetype");
+	src: url("/fonts/Fira_Mono/FiraMono-Regular.woff2") format("woff2");
 }
 
 @font-face {
 	font-family: "Fira Mono";
 	font-weight: 500;
 	font-display: swap;
-	src: url("/fonts/Fira_Mono/FiraMono-Medium.ttf") format("truetype");
+	src: url("/fonts/Fira_Mono/FiraMono-Medium.woff2") format("woff2");
 }
 
 @font-face {
 	font-family: "Fira Mono";
 	font-weight: 700;
 	font-display: swap;
-	src: url("/fonts/Fira_Mono/FiraMono-Bold.ttf") format("truetype");
+	src: url("/fonts/Fira_Mono/FiraMono-Bold.woff2") format("woff2");
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -465,9 +465,24 @@ body {
 	animation: gomi-rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Short fade when navigating between routes. */
+@keyframes gomi-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+.gomi-fade-in {
+	animation: gomi-fade-in 0.25s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.gomi-glow-breathe,
-	.gomi-rise-in {
+	.gomi-rise-in,
+	.gomi-fade-in {
 		animation: none;
 	}
 }

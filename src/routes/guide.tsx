@@ -4,10 +4,9 @@ import { ArrowLeftIcon } from "lucide-react";
 import type { JSX } from "react";
 
 import { HeatmapLegendPreview, RiskLegendRows } from "@/components/heatmap-legend-preview";
-import type { UserProfile } from "@/components/navbar";
 import { H1, H2, H3, P } from "@/components/typography";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BACKEND_URL } from "@/lib/env";
+import { authMeQueryOptions } from "@/lib/github/api";
 import { GLOSSARY } from "@/lib/glossary";
 import { BELOW_GATE } from "@/lib/interpret";
 
@@ -64,20 +63,7 @@ const STEPS = [
 ];
 
 function Guide(): JSX.Element {
-	const { data: userProfile } = useQuery<UserProfile | null>({
-		queryKey: ["authMe"],
-		queryFn: async () => {
-			try {
-				const res = await fetch(`${BACKEND_URL}/auth/me`, { credentials: "include" });
-				if (!res.ok) return null;
-				const body = await res.json();
-				return body.data;
-			} catch {
-				return null;
-			}
-		},
-		staleTime: 60 * 1000,
-	});
+	const { data: userProfile } = useQuery(authMeQueryOptions);
 	const isAuthenticated = !!userProfile;
 
 	return (

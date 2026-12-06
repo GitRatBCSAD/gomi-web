@@ -3,6 +3,7 @@ import { createFileRoute, redirect, Link, useRouter } from "@tanstack/react-rout
 import { useEffect, useMemo, useState, type JSX } from "react";
 
 import { stepLabel } from "@/components/analysis-loading-screen";
+import { AnalysisSkeleton } from "@/components/page-skeletons";
 import { RepoDriverTour, startRepoDriverTour } from "@/components/repo-driver-tour";
 import { TourTriggerButton } from "@/components/tour-trigger-button";
 import { H1, H2, P } from "@/components/typography";
@@ -22,6 +23,7 @@ const REPO_TOUR_KEY = "gomi:repo_detail_tour_seen";
 
 export const Route = createFileRoute("/repositories/$repository/")({
 	component: RouteComponent,
+	pendingComponent: AnalysisSkeleton,
 	loader: async ({ params, context }) => {
 		try {
 			return await context.queryClient.ensureQueryData(
@@ -96,7 +98,13 @@ function RouteComponent(): JSX.Element {
 	});
 
 	useEffect(() => {
-		if (!pendingJobId || !jobQuery.data) return;
+		if (!pendingJobId) return;
+		if (jobQuery.isError) {
+			setJobError("Lost track of this analysis. Please try again.");
+			setPendingJobId(null);
+			return;
+		}
+		if (!jobQuery.data) return;
 		const { status } = jobQuery.data;
 		if (status === "done") {
 			setPendingJobId(null);
@@ -108,10 +116,13 @@ function RouteComponent(): JSX.Element {
 			setJobError(jobQuery.data.error ?? "Unknown error");
 			setPendingJobId(null);
 		}
-	}, [jobQuery.data, pendingJobId, queryClient, router, repository]);
+	}, [jobQuery.data, jobQuery.isError, pendingJobId, queryClient, router, repository]);
 
 	const isBusy = analyzeMutation.isPending || pendingJobId !== null;
-	const currentStep = pendingJobId && jobQuery.data?.step ? stepLabel(jobQuery.data.step) : null;
+	const currentStep =
+		pendingJobId && jobQuery.data?.step
+			? stepLabel(jobQuery.data.step, jobQuery.data.queue_position)
+			: null;
 
 	const handleDismissTour = () => {
 		localStorage.setItem(REPO_TOUR_KEY, "1");

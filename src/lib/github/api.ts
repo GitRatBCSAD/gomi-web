@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import * as v from "valibot";
 
+import type { UserProfile } from "@/components/navbar";
+
 import { ApiResponseSchema } from "../api";
 import { BACKEND_URL } from "../env";
 import {
@@ -14,6 +16,32 @@ import {
 	type RepositoriesResponse,
 } from "./model";
 
+export const authMeQueryOptions = queryOptions({
+	queryKey: ["authMe"],
+	queryFn: async (): Promise<UserProfile | null> => {
+		try {
+			const res = await fetch(`${BACKEND_URL}/auth/me`, { credentials: "include" });
+			if (!res.ok) return null;
+			const body = await res.json();
+			return body.data;
+		} catch {
+			return null;
+		}
+	},
+	staleTime: 60 * 1000,
+});
+
+async function readJson(res: Response, fallback: string): Promise<unknown> {
+	let body: unknown = null;
+	try {
+		body = await res.json();
+	} catch {
+		// Non-JSON body, e.g. a 502 from the proxy.
+	}
+	if (!res.ok) throw new Error((body as { message?: string } | null)?.message || fallback);
+	return body;
+}
+
 export async function getRepositories(forceRefresh?: boolean): Promise<RepositoriesResponse> {
 	const url = forceRefresh
 		? `${BACKEND_URL}/repositories?refresh=true`
@@ -22,10 +50,7 @@ export async function getRepositories(forceRefresh?: boolean): Promise<Repositor
 		method: "GET",
 		credentials: "include",
 	});
-	const result = await response.json();
-	if (!response.ok) {
-		throw new Error(result.message || "Failed to fetch repositories");
-	}
+	const result = await readJson(response, "Failed to fetch repositories");
 	const parsed = v.parse(ApiResponseSchema(RepositoriesResponseSchema), result);
 
 	return parsed.data ?? { installationsCount: 0, repositories: [] };
@@ -51,10 +76,7 @@ export async function analyzeRepository(
 		credentials: "include",
 		body: JSON.stringify(data),
 	});
-	const json = await res.json();
-	if (!res.ok) {
-		throw new Error(json.message || "Failed to analyze repository");
-	}
+	const json = await readJson(res, "Failed to analyze repository");
 	if (res.status === 200) {
 		const parsed = v.parse(ApiResponseSchema(AnalysisResultSchema), json);
 		return { type: "cached", result: parsed.data };
@@ -68,10 +90,7 @@ export async function getJobStatus(jobId: string): Promise<JobStatus> {
 	const res = await fetch(`${BACKEND_URL}/repositories/jobs/${jobId}`, {
 		credentials: "include",
 	});
-	const json = await res.json();
-	if (!res.ok) {
-		throw new Error(json.message || "Failed to get job status");
-	}
+	const json = await readJson(res, "Failed to get job status");
 	const parsed = v.parse(ApiResponseSchema(JobStatusSchema), json);
 	return parsed.data;
 }
@@ -80,8 +99,7 @@ export async function getAnalyzedRepositories(): Promise<string[]> {
 	const res = await fetch(`${BACKEND_URL}/repositories/analyzed`, {
 		credentials: "include",
 	});
-	const json = await res.json();
-	if (!res.ok) throw new Error(json.message || "Failed to fetch analyzed repositories");
+	const json = await readJson(res, "Failed to fetch analyzed repositories");
 	const parsed = v.parse(ApiResponseSchema(v.array(v.string())), json);
 	return parsed.data;
 }
@@ -90,8 +108,7 @@ export async function getAnalysis(fullName: string): Promise<AnalysisResult> {
 	const [owner, repo] = fullName.split("/");
 	const url = `${BACKEND_URL}/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/analysis`;
 	const res = await fetch(url, { credentials: "include" });
-	const json = await res.json();
-	if (!res.ok) throw new Error(json.message || "Analysis not found");
+	const json = await readJson(res, "Analysis not found");
 	try {
 		const parsed = v.parse(ApiResponseSchema(AnalysisResultSchema), json);
 		return parsed.data;

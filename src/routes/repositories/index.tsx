@@ -1,19 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { LockIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import {
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	LockIcon,
+	SearchIcon,
+	SettingsIcon,
+} from "lucide-react";
 import { useEffect, useState, type JSX } from "react";
 import * as v from "valibot";
 
 import { AnalysisLoadingScreen, stepLabel } from "@/components/analysis-loading-screen";
-import type { UserProfile } from "@/components/navbar";
 import { OnboardingTour, startOnboardingDriverTour } from "@/components/onboarding-tour";
+import { RepositoriesSkeleton } from "@/components/page-skeletons";
 import { TourTriggerButton } from "@/components/tour-trigger-button";
 import { H1, H2, P } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BACKEND_URL, GITHUB_APP_NAME } from "@/lib/env";
+import { GITHUB_APP_NAME } from "@/lib/env";
 import {
 	analyzeRepository,
+	authMeQueryOptions,
 	getAnalysisQueryOptions,
 	getAnalyzedRepositories,
 	getJobStatus,
@@ -23,21 +30,6 @@ import {
 import { isAtRisk, RISK_BANDS, riskBand, riskScale } from "@/lib/interpret";
 
 type RepoFilter = "all" | "unanalyzed" | "analyzed";
-
-const authMeQueryOptions = {
-	queryKey: ["authMe"],
-	queryFn: async (): Promise<UserProfile | null> => {
-		try {
-			const res = await fetch(`${BACKEND_URL}/auth/me`, { credentials: "include" });
-			if (!res.ok) return null;
-			const body = await res.json();
-			return body.data;
-		} catch {
-			return null;
-		}
-	},
-	staleTime: 60 * 1000,
-};
 
 const SearchSchema = v.object({
 	code: v.optional(v.string()),
@@ -49,6 +41,7 @@ const SearchSchema = v.object({
 export const Route = createFileRoute("/repositories/")({
 	validateSearch: SearchSchema,
 	component: RouteComponent,
+	pendingComponent: RepositoriesSkeleton,
 	beforeLoad: async ({ context }) => {
 		const profile = await context.queryClient.ensureQueryData(authMeQueryOptions);
 		if (!profile) throw redirect({ to: "/" });
@@ -71,6 +64,7 @@ interface PendingJob {
 }
 
 const GUIDE_SEEN_KEY = "gomi:guide-seen";
+const PAGE_SIZE = 10;
 
 function RepoVerdict({ fullName }: { fullName: string }): JSX.Element {
 	const { data } = useQuery(getAnalysisQueryOptions(fullName));
@@ -92,6 +86,7 @@ function RepoVerdict({ fullName }: { fullName: string }): JSX.Element {
 function RouteComponent(): JSX.Element {
 	const [search, setSearch] = useState("");
 	const [filter, setFilter] = useState<RepoFilter>("all");
+	const [page, setPage] = useState(1);
 	const [showOnboarding, setShowOnboarding] = useState(
 		() => localStorage.getItem(GUIDE_SEEN_KEY) !== "1",
 	);
@@ -156,7 +151,13 @@ function RouteComponent(): JSX.Element {
 	});
 
 	useEffect(() => {
-		if (!pendingJob || !jobQuery.data) return;
+		if (!pendingJob) return;
+		if (jobQuery.isError) {
+			setJobError("Lost track of this analysis. Please try again.");
+			setPendingJob(null);
+			return;
+		}
+		if (!jobQuery.data) return;
 		const { status } = jobQuery.data;
 		if (status === "done") {
 			queryClient.invalidateQueries({ queryKey: ["analyzedRepositories"] });
@@ -171,7 +172,7 @@ function RouteComponent(): JSX.Element {
 			setJobError(jobQuery.data.error ?? "Unknown error");
 			setPendingJob(null);
 		}
-	}, [jobQuery.data, pendingJob, navigate, queryClient]);
+	}, [jobQuery.data, jobQuery.isError, pendingJob, navigate, queryClient]);
 
 	const installationsCount = repositoriesQuery.data?.installationsCount ?? null;
 	const notInstalled = installationsCount === 0;
@@ -197,15 +198,12 @@ function RouteComponent(): JSX.Element {
 			return cachedB - cachedA;
 		});
 
-	if (repositoriesQuery.isLoading) {
-		return (
-			<div className="flex min-h-[60vh] flex-1 items-center justify-center">
-				<P className="text-muted-foreground animate-pulse text-sm tracking-widest uppercase">
-					Loading repositories...
-				</P>
-			</div>
-		);
-	}
+	// Clamp: the list can shrink under us (refetch, analyzed set changing).
+	const pageCount = Math.max(1, Math.ceil(repos.length / PAGE_SIZE));
+	const currentPage = Math.min(page, pageCount);
+	const pagedRepos = repos.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+	if (repositoriesQuery.isLoading) return <RepositoriesSkeleton />;
 
 	return (
 		<>
@@ -215,6 +213,7 @@ function RouteComponent(): JSX.Element {
 				step={jobQuery.data?.step ?? "queued"}
 				progress={jobQuery.data?.progress ?? 0}
 				currentFile={jobQuery.data?.current_file}
+				queuePosition={jobQuery.data?.queue_position}
 			/>
 			<div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-10">
 				<div className="flex flex-wrap items-end justify-between gap-3">
@@ -300,13 +299,22 @@ function RouteComponent(): JSX.Element {
 									: "Search repositories"
 							}
 							value={search}
-							onChange={(e) => setSearch(e.target.value)}
+							onChange={(e) => {
+								setSearch(e.target.value);
+								setPage(1);
+							}}
 							disabled={notInstalled}
 						/>
 						<SearchIcon className="text-muted-foreground size-4" />
 					</div>
 
-					<Tabs value={filter} onValueChange={(v) => setFilter(v as RepoFilter)}>
+					<Tabs
+						value={filter}
+						onValueChange={(v) => {
+							setFilter(v as RepoFilter);
+							setPage(1);
+						}}
+					>
 						<TabsList>
 							<TabsTrigger value="all">All</TabsTrigger>
 							<TabsTrigger value="unanalyzed">Unanalyzed</TabsTrigger>
@@ -318,7 +326,7 @@ function RouteComponent(): JSX.Element {
 				<ul
 					className={`divide-border bg-card w-full divide-y overflow-hidden rounded-lg border ${notInstalled ? "pointer-events-none opacity-40" : ""}`}
 				>
-					{repos.map((repo, idx) => {
+					{pagedRepos.map((repo, idx) => {
 						const cached = analyzedSet.has(String(repo.id));
 						const [owner, name] = repo.fullName.split("/");
 						const isBusy = analyzeMutation.isPending || pendingJob !== null;
@@ -453,6 +461,41 @@ function RouteComponent(): JSX.Element {
 						</li>
 					)}
 				</ul>
+
+				{repos.length > PAGE_SIZE && (
+					<nav
+						aria-label="Repository pages"
+						className="flex w-full items-center justify-between gap-3"
+					>
+						<P className="text-muted-foreground text-sm">
+							{(currentPage - 1) * PAGE_SIZE + 1}&ndash;
+							{Math.min(currentPage * PAGE_SIZE, repos.length)} of {repos.length}
+						</P>
+						<div className="flex items-center gap-2">
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={currentPage === 1}
+								onClick={() => setPage(currentPage - 1)}
+							>
+								<ChevronLeftIcon />
+								Previous
+							</Button>
+							<P className="text-muted-foreground text-sm">
+								Page {currentPage} of {pageCount}
+							</P>
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={currentPage === pageCount}
+								onClick={() => setPage(currentPage + 1)}
+							>
+								Next
+								<ChevronRightIcon />
+							</Button>
+						</div>
+					</nav>
+				)}
 
 				{confirmAction && (
 					<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">

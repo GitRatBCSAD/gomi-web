@@ -5,6 +5,20 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>Gomi</title>
 		<link rel="icon" type="image/svg+xml" href="/gomi-logo.svg" />
+		<link
+			rel="preload"
+			href="/fonts/Fira_Sans/fira-sans-latin-400-normal.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
+		<link
+			rel="preload"
+			href="/fonts/Fira_Sans/fira-sans-latin-600-normal.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin
+		/>
 		<script>
 			(function () {
 				var stored = localStorage.getItem("gomi:theme");
@@ -14,9 +28,47 @@
 				document.documentElement.classList.toggle("dark", dark);
 			})();
 		</script>
+		<style>
+			html {
+				background: #ffffff;
+			}
+			html.dark {
+				background: #090b0c;
+			}
+			#splash {
+				display: flex;
+				min-height: 100vh;
+				align-items: center;
+				justify-content: center;
+			}
+			#splash i {
+				width: 28px;
+				height: 28px;
+				border: 3px solid #00786f33;
+				border-top-color: #00786f;
+				border-radius: 50%;
+				animation: splash-spin 0.8s linear infinite;
+			}
+			html.dark #splash i {
+				border-color: #14b8a633;
+				border-top-color: #14b8a6;
+			}
+			@keyframes splash-spin {
+				to {
+					transform: rotate(360deg);
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				#splash i {
+					animation-duration: 2.4s;
+				}
+			}
+		</style>
 	</head>
 	<body style="margin: 0">
-		<div id="app"></div>
+		<div id="app">
+			<div id="splash" role="status" aria-label="Loading"><i></i></div>
+		</div>
 		<script type="module" src="/src/main.tsx"></script>
 	</body>
 </html>
