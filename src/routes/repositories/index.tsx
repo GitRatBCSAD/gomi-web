@@ -145,7 +145,13 @@ function RouteComponent(): JSX.Element {
 	});
 
 	useEffect(() => {
-		if (!pendingJob || !jobQuery.data) return;
+		if (!pendingJob) return;
+		if (jobQuery.isError) {
+			setJobError("Lost track of this analysis. Please try again.");
+			setPendingJob(null);
+			return;
+		}
+		if (!jobQuery.data) return;
 		const { status } = jobQuery.data;
 		if (status === "done") {
 			queryClient.invalidateQueries({ queryKey: ["analyzedRepositories"] });
@@ -160,7 +166,7 @@ function RouteComponent(): JSX.Element {
 			setJobError(jobQuery.data.error ?? "Unknown error");
 			setPendingJob(null);
 		}
-	}, [jobQuery.data, pendingJob, navigate, queryClient]);
+	}, [jobQuery.data, jobQuery.isError, pendingJob, navigate, queryClient]);
 
 	const installationsCount = repositoriesQuery.data?.installationsCount ?? null;
 	const notInstalled = installationsCount === 0;
@@ -201,6 +207,7 @@ function RouteComponent(): JSX.Element {
 				step={jobQuery.data?.step ?? "queued"}
 				progress={jobQuery.data?.progress ?? 0}
 				currentFile={jobQuery.data?.current_file}
+				queuePosition={jobQuery.data?.queue_position}
 			/>
 			<div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-10">
 				<div className="flex flex-wrap items-end justify-between gap-3">

@@ -98,7 +98,13 @@ function RouteComponent(): JSX.Element {
 	});
 
 	useEffect(() => {
-		if (!pendingJobId || !jobQuery.data) return;
+		if (!pendingJobId) return;
+		if (jobQuery.isError) {
+			setJobError("Lost track of this analysis. Please try again.");
+			setPendingJobId(null);
+			return;
+		}
+		if (!jobQuery.data) return;
 		const { status } = jobQuery.data;
 		if (status === "done") {
 			setPendingJobId(null);
@@ -110,10 +116,13 @@ function RouteComponent(): JSX.Element {
 			setJobError(jobQuery.data.error ?? "Unknown error");
 			setPendingJobId(null);
 		}
-	}, [jobQuery.data, pendingJobId, queryClient, router, repository]);
+	}, [jobQuery.data, jobQuery.isError, pendingJobId, queryClient, router, repository]);
 
 	const isBusy = analyzeMutation.isPending || pendingJobId !== null;
-	const currentStep = pendingJobId && jobQuery.data?.step ? stepLabel(jobQuery.data.step) : null;
+	const currentStep =
+		pendingJobId && jobQuery.data?.step
+			? stepLabel(jobQuery.data.step, jobQuery.data.queue_position)
+			: null;
 
 	const handleDismissTour = () => {
 		localStorage.setItem(REPO_TOUR_KEY, "1");

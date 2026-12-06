@@ -23,7 +23,8 @@ const STEP_LABELS: Record<string, string> = {
 	scoring_files: "Scoring...",
 };
 
-export function stepLabel(step: string): string {
+export function stepLabel(step: string, queuePosition?: number): string {
+	if (step === "queued" && queuePosition) return `Queued (#${queuePosition})...`;
 	return STEP_LABELS[step] ?? "Analyzing...";
 }
 
@@ -32,6 +33,7 @@ interface AnalysisLoadingScreenProps {
 	step: string;
 	progress: number;
 	currentFile?: string;
+	queuePosition?: number;
 	visible: boolean;
 }
 
@@ -40,6 +42,7 @@ export function AnalysisLoadingScreen({
 	step,
 	progress,
 	currentFile,
+	queuePosition,
 	visible,
 }: AnalysisLoadingScreenProps) {
 	// Smooth animated file path — avoid flicker on rapid changes
@@ -61,7 +64,10 @@ export function AnalysisLoadingScreen({
 	}, [currentFile]);
 
 	const pct = Math.round(progress * 100);
-	const message = STEP_MESSAGES[step] ?? "Analyzing...";
+	const message =
+		step === "queued" && queuePosition
+			? `Other repositories are being analyzed. You're #${queuePosition} in line.`
+			: (STEP_MESSAGES[step] ?? "Analyzing...");
 	const [owner, name] = repoFullName.split("/");
 
 	return (
