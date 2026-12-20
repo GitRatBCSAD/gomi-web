@@ -80,9 +80,7 @@ function TooltipContent({
 		>
 			<P className="truncate text-sm font-bold">"{d.message}"</P>
 			<div className="text-muted-foreground mt-1 flex flex-col gap-1 text-xs">
-				<span className="truncate">
-					{d.date}
-				</span>
+				<span className="truncate">{d.date}</span>
 				<span className="font-bold" style={{ color }}>
 					{toneLabel(d.sentimentCode)}
 				</span>
