@@ -138,7 +138,7 @@ export function CommitSentimentCard({
 								<P className="text-foreground truncate text-sm">{c.message}</P>
 								<P className="text-muted-foreground mt-0.5 text-xs">
 									{fmtDate(c.committedAt)}
-									{c.author ? ` · ${c.author}` : ""} ·{" "}
+									{" · "}
 									<span className="font-mono" title="Commit ID">
 										{c.hash.slice(0, 7)}
 									</span>

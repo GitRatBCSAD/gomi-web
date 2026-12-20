@@ -91,8 +91,7 @@ export function RootCauseCard({
 				</div>
 
 				{/* Commit Provenance — Tier 1 socio-technical context */}
-				{(rootCommit.author ||
-					rootCommit.linesAdded != null ||
+				{(rootCommit.linesAdded != null ||
 					rootCommit.linesDeleted != null ||
 					rootCommit.coChangedFiles != null) && (
 					<div className="border-border/30 space-y-1.5 border-t pt-3">
@@ -100,12 +99,6 @@ export function RootCauseCard({
 							Commit Context
 						</P>
 						<div className="text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-							<span className="text-muted-foreground/60">Author</span>
-							<span className="text-foreground truncate">
-								{rootCommit.author || (
-									<span className="text-muted-foreground/40 italic">unknown</span>
-								)}
-							</span>
 							<span className="text-muted-foreground/60">When</span>
 							<span className="text-foreground">
 								{dayLabel} · {timeLabel}
