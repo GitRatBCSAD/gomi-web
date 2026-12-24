@@ -7,11 +7,12 @@ import * as v from "valibot";
 import { H2, P } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { ApiResponseSchema } from "@/lib/api";
-import { BACKEND_URL } from "@/lib/env";
-import { authMeQueryOptions } from "@/lib/github/api";
+import { BACKEND_URL, GITHUB_INSTALL_URL } from "@/lib/env";
+import { authMeQueryOptions, getRepositoriesQuery } from "@/lib/github/api";
 
 const SearchSchema = v.object({
 	code: v.string(),
+	setup_action: v.optional(v.string()),
 });
 
 export const Route = createFileRoute("/github/callback")({
@@ -50,6 +51,19 @@ function RouteComponent(): JSX.Element {
 				// staleTime 0: the cache may hold a pre-login null.
 				await queryClient.fetchQuery({ ...authMeQueryOptions, staleTime: 0 });
 
+				// First-time users go straight to the GitHub install page. setup_action means they
+				// just came from there (e.g. pending org approval), so don't loop them back.
+				if (!search.setup_action) {
+					// On failure, fall through: the repositories page has its own install prompt.
+					const repos = await queryClient
+						.fetchQuery(getRepositoriesQuery)
+						.catch(() => null);
+					if (repos?.installationsCount === 0) {
+						window.location.replace(GITHUB_INSTALL_URL);
+						return;
+					}
+				}
+
 				await navigate({ to: "/repositories" });
 			} catch (err) {
 				console.error("Auth callback error:", err);
@@ -58,7 +72,7 @@ function RouteComponent(): JSX.Element {
 		}
 
 		exchangeCode();
-	}, [search.code, queryClient, navigate]);
+	}, [search.code, search.setup_action, queryClient, navigate]);
 
 	if (failed) {
 		return (

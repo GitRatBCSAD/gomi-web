@@ -17,7 +17,7 @@ import { TourTriggerButton } from "@/components/tour-trigger-button";
 import { H1, H2, P } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GITHUB_APP_NAME } from "@/lib/env";
+import { GITHUB_INSTALL_URL } from "@/lib/env";
 import {
 	analyzeRepository,
 	authMeQueryOptions,
@@ -176,7 +176,6 @@ function RouteComponent(): JSX.Element {
 
 	const installationsCount = repositoriesQuery.data?.installationsCount ?? null;
 	const notInstalled = installationsCount === 0;
-	const installUrl = `https://github.com/apps/${GITHUB_APP_NAME}/installations/new`;
 
 	const analyzedQuery = useQuery({
 		queryKey: ["analyzedRepositories"],
@@ -257,7 +256,11 @@ function RouteComponent(): JSX.Element {
 							size="sm"
 							nativeButton={false}
 							render={
-								<a href={installUrl} target="_blank" rel="noopener noreferrer" />
+								<a
+									href={GITHUB_INSTALL_URL}
+									target="_blank"
+									rel="noopener noreferrer"
+								/>
 							}
 						>
 							Install Gomi App
@@ -275,7 +278,11 @@ function RouteComponent(): JSX.Element {
 							size="sm"
 							nativeButton={false}
 							render={
-								<a href={installUrl} target="_blank" rel="noopener noreferrer" />
+								<a
+									href={GITHUB_INSTALL_URL}
+									target="_blank"
+									rel="noopener noreferrer"
+								/>
 							}
 						>
 							<SettingsIcon className="size-3.5" />
@@ -447,7 +454,7 @@ function RouteComponent(): JSX.Element {
 										nativeButton={false}
 										render={
 											<a
-												href={installUrl}
+												href={GITHUB_INSTALL_URL}
 												target="_blank"
 												rel="noopener noreferrer"
 											/>
