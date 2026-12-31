@@ -332,6 +332,8 @@ body {
 	--risk-none-fill: #f1f3f5;
 	--risk-none-stripe: #dfe3e7;
 	--risk-none-text: #4f5a63;
+
+	--change-better-ink: #006b62;
 }
 
 .dark {
@@ -404,6 +406,8 @@ body {
 	--risk-none-fill: #13181a;
 	--risk-none-stripe: #1d2427;
 	--risk-none-text: #8e9aa0;
+
+	--change-better-ink: #4fd1c1;
 }
 
 @utility bg-grid {

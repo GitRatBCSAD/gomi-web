@@ -53,8 +53,12 @@ function ListRow(props: { file: FileInfo; even: boolean; onClick: () => void }):
 	);
 }
 
-export function HeatmapListView(props: { files: FileInfo[]; repository: string }): JSX.Element {
-	const { files, repository } = props;
+export function HeatmapListView(props: {
+	files: FileInfo[];
+	repository: string;
+	run?: string;
+}): JSX.Element {
+	const { files, repository, run } = props;
 	// ponytail: hoisted — avoids N useNavigate hook calls inside each ListRow
 	const navigate = useNavigate();
 	const parentRef = useRef<HTMLDivElement>(null);
@@ -119,7 +123,7 @@ export function HeatmapListView(props: { files: FileInfo[]; repository: string }
 									navigate({
 										to: "/repositories/$repository/file",
 										params: { repository },
-										search: { path: `${f.dir}${f.name}` },
+										search: { path: `${f.dir}${f.name}`, run },
 									})
 								}
 							/>

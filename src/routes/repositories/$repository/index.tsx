@@ -1,38 +1,47 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import * as v from "valibot";
 
 import { stepLabel } from "@/components/analysis-loading-screen";
 import { AnalysisSkeleton } from "@/components/page-skeletons";
 import { RepoDriverTour, startRepoDriverTour } from "@/components/repo-driver-tour";
 import { TourTriggerButton } from "@/components/tour-trigger-button";
-import { H1, H2, P } from "@/components/typography";
+import { H1, P } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import {
 	analyzeRepository,
 	getAnalysisQueryOptions,
 	getJobStatus,
 	getRepositoriesQuery,
+	getRunsQueryOptions,
 } from "@/lib/github/api";
 import { riskScale } from "@/lib/interpret";
+import { fmtRunDate } from "@/lib/runs";
 
+import { AnalyzeDialog, type AnalyzeDialogMode } from "./-components/analyze-dialog";
 import { Heatmap } from "./-components/repo-overview/heatmap";
 import { RepoSummary } from "./-components/repo-overview/repo-summary";
+import { RunSelect } from "./-components/run-select";
 
 const REPO_TOUR_KEY = "gomi:repo_detail_tour_seen";
 
 export const Route = createFileRoute("/repositories/$repository/")({
+	validateSearch: v.object({ run: v.optional(v.string()) }),
+	loaderDeps: ({ search }) => ({ run: search.run }),
 	component: RouteComponent,
 	pendingComponent: AnalysisSkeleton,
-	loader: async ({ params, context }) => {
+	loader: async ({ params, deps, context }) => {
 		try {
 			return await context.queryClient.ensureQueryData(
-				getAnalysisQueryOptions(params.repository),
+				getAnalysisQueryOptions(params.repository, deps.run),
 			);
 		} catch (e) {
 			const msg = e instanceof Error ? e.message : String(e);
 			console.error("[loader] failed to load analysis for", params.repository, e);
 			if (msg.toLowerCase().includes("not found")) {
+				// Only the newest runs are kept, so a link to an old one can expire.
+				if (deps.run) throw redirect({ to: "/repositories/$repository", params });
 				throw redirect({ to: "/repositories" });
 			}
 			throw e;
@@ -45,15 +54,19 @@ function RouteComponent(): JSX.Element {
 	const { repository } = Route.useParams();
 	const router = useRouter();
 	const queryClient = useQueryClient();
-	const [showConfirm, setShowConfirm] = useState(false);
+	const { run } = Route.useSearch();
+	const navigate = Route.useNavigate();
+	const [dialog, setDialog] = useState<AnalyzeDialogMode | null>(null);
 	const [selectedFilter, setSelectedFilter] = useState<
 		"all" | "risky" | "acceptable" | "low-conf"
 	>("all");
 	const [pendingJobId, setPendingJobId] = useState<string | null>(null);
+	const isPastJob = useRef(false);
 	const [jobError, setJobError] = useState<string | null>(null);
 	const [showTour, setShowTour] = useState(() => !localStorage.getItem(REPO_TOUR_KEY));
 
 	const reposQuery = useQuery(getRepositoriesQuery);
+	const runs = useQuery(getRunsQueryOptions(repository)).data ?? [];
 
 	const repoName = analysis.repoUrl
 		.replace(/\.git$/, "")
@@ -69,6 +82,30 @@ function RouteComponent(): JSX.Element {
 		[analysis.fileResults, analysis.threshold],
 	);
 
+	const showResult = useCallback(
+		async (pastRun?: string) => {
+			// invalidateQueries only marks it stale; the loader's ensureQueryData would still
+			// return the old result. Remove it so the loader fetches the new one.
+			queryClient.removeQueries({ queryKey: ["analysis", repository] });
+			queryClient.removeQueries({ queryKey: ["runs", repository] });
+			const { length } = await queryClient.fetchQuery(getRunsQueryOptions(repository));
+			if (pastRun && length > 1) {
+				await navigate({
+					to: "/repositories/$repository/compare",
+					params: { repository },
+					search: { base: pastRun },
+				});
+				return;
+			}
+			await navigate({ search: {} });
+			await router.invalidate();
+		},
+		[navigate, queryClient, repository, router],
+	);
+
+	const reportRefreshError = () =>
+		setJobError("The analysis finished, but this page couldn't refresh. Reload to see it.");
+
 	const analyzeMutation = useMutation({
 		mutationFn: analyzeRepository,
 		onMutate: () => {
@@ -76,8 +113,7 @@ function RouteComponent(): JSX.Element {
 		},
 		onSuccess: (data) => {
 			if (data.type === "cached") {
-				queryClient.removeQueries({ queryKey: ["analysis", repository] });
-				router.invalidate();
+				showResult().catch(reportRefreshError);
 			} else {
 				setPendingJobId(data.jobId);
 			}
@@ -108,15 +144,14 @@ function RouteComponent(): JSX.Element {
 		const { status } = jobQuery.data;
 		if (status === "done") {
 			setPendingJobId(null);
-			// invalidateQueries only marks it stale; the loader's ensureQueryData would still
-			// return the old result. Remove it so the loader fetches the new one.
-			queryClient.removeQueries({ queryKey: ["analysis", repository] });
-			router.invalidate();
+			showResult(isPastJob.current ? jobQuery.data.result?.runId : undefined).catch(
+				reportRefreshError,
+			);
 		} else if (status === "failed") {
 			setJobError(jobQuery.data.error ?? "Unknown error");
 			setPendingJobId(null);
 		}
-	}, [jobQuery.data, jobQuery.isError, pendingJobId, queryClient, router, repository]);
+	}, [jobQuery.data, jobQuery.isError, pendingJobId, showResult]);
 
 	const isBusy = analyzeMutation.isPending || pendingJobId !== null;
 	const currentStep =
@@ -147,18 +182,18 @@ function RouteComponent(): JSX.Element {
 						{name}
 					</H1>
 					<P className="text-muted-foreground text-sm">
-						Last 6 months of changes on{" "}
+						Changes in the 6 months to {fmtRunDate(analysis.windowEnd)} on{" "}
 						<span className="text-foreground font-mono">{analysis.defaultBranch}</span>
 						{repoMatch && <> · {repoMatch.private ? "Private" : "Public"}</>}
 					</P>
 				</div>
-				<div className="flex items-center gap-2">
+				<div className="flex flex-wrap items-center gap-2">
 					<TourTriggerButton onClick={handleStartTour} />
 					<Button
 						variant="outline"
 						size="sm"
-						disabled={isBusy}
-						onClick={() => setShowConfirm(true)}
+						disabled={isBusy || !repoMatch}
+						onClick={() => setDialog("current")}
 					>
 						{isBusy ? (currentStep ?? "Analyzing...") : "Reanalyze"}
 					</Button>
@@ -179,6 +214,43 @@ function RouteComponent(): JSX.Element {
 				)}
 			</header>
 
+			<div className="border-border flex flex-wrap items-center gap-x-4 gap-y-2 border-y py-3">
+				{runs.length > 0 && (
+					<RunSelect
+						label="Analysis"
+						runs={runs}
+						value={analysis.runId}
+						onChange={(id) =>
+							navigate({ search: id === runs[0].id ? {} : { run: id } })
+						}
+					/>
+				)}
+				<div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={isBusy || !repoMatch}
+						onClick={() => setDialog("past")}
+					>
+						Analyze a past date
+					</Button>
+					{runs.length > 1 && (
+						<Button
+							size="sm"
+							nativeButton={false}
+							render={
+								<Link
+									to="/repositories/$repository/compare"
+									params={{ repository }}
+								/>
+							}
+						>
+							Compare analyses
+						</Button>
+					)}
+				</div>
+			</div>
+
 			<div id="tour-repo-summary" className="pb-2">
 				<RepoSummary
 					fileResults={analysis.fileResults}
@@ -193,45 +265,31 @@ function RouteComponent(): JSX.Element {
 					fileResults={analysis.fileResults}
 					scale={scale}
 					repository={repoName}
+					run={run}
 					filter={selectedFilter}
 					onFilterChange={setSelectedFilter}
 				/>
 			</div>
 
-			{showConfirm && (
-				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-					<div className="bg-background-900 border-border/40 flex w-full max-w-md flex-col gap-4 rounded-2xl border p-6 shadow-2xl">
-						<H2 variant="h4">Reanalyze {repoName}?</H2>
-						<P className="text-muted-foreground text-sm leading-relaxed">
-							Are you sure you want to reanalyze {repoName}? Gomi will re-read the
-							change history, re-measure code complexity and re-score every file.
-						</P>
-						<div className="flex justify-end gap-3 pt-2">
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => setShowConfirm(false)}
-							>
-								No
-							</Button>
-							<Button
-								size="sm"
-								disabled={isBusy}
-								onClick={() => {
-									setShowConfirm(false);
-									analyzeMutation.mutate({
-										id: repoMatch ? String(repoMatch.id) : "",
-										owner,
-										repository: name,
-										force: true,
-									});
-								}}
-							>
-								Yes
-							</Button>
-						</div>
-					</div>
-				</div>
+			{dialog && (
+				<AnalyzeDialog
+					mode={dialog}
+					repoName={repoName}
+					disabled={isBusy}
+					onCancel={() => setDialog(null)}
+					onConfirm={(asOf) => {
+						setDialog(null);
+						if (!repoMatch) return;
+						isPastJob.current = asOf !== undefined;
+						analyzeMutation.mutate({
+							id: String(repoMatch.id),
+							owner,
+							repository: name,
+							force: true,
+							asOf,
+						});
+					}}
+				/>
 			)}
 		</div>
 	);

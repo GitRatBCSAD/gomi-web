@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getAnalysisQueryOptions } from "@/lib/github/api";
 import { RISK_BANDS, riskBand, riskScale, riskSuggestions, summarizeFile } from "@/lib/interpret";
+import { fmtRunDate } from "@/lib/runs";
 
 import { CommitSentimentCard } from "./-components/file-analysis/commit-sentiment-card";
 import { ComplexityMetricsCard } from "./-components/file-analysis/complexity-metrics-card";
@@ -31,35 +32,48 @@ const SentimentTrajectoryCard = lazy(() =>
 type FileView = "simple" | "detailed";
 
 export const Route = createFileRoute("/repositories/$repository/file")({
-	validateSearch: v.object({ path: v.string() }),
-	loaderDeps: ({ search }) => ({ path: search.path }),
+	validateSearch: v.object({ path: v.string(), run: v.optional(v.string()) }),
+	loaderDeps: ({ search }) => ({ path: search.path, run: search.run }),
 	component: RouteComponent,
 	pendingComponent: AnalysisSkeleton,
 	loader: async ({ params, deps, context }) => {
 		let analysis;
 		try {
 			analysis = await context.queryClient.ensureQueryData(
-				getAnalysisQueryOptions(params.repository),
+				getAnalysisQueryOptions(params.repository, deps.run),
 			);
 		} catch (e) {
 			const msg = e instanceof Error ? e.message : String(e);
 			console.error("[file loader] failed to load analysis for", params.repository, e);
 			if (msg.toLowerCase().includes("not found")) {
+				// Only the newest runs are kept, so a link to an old one can expire.
+				if (deps.run) throw redirect({ to: "/repositories/$repository", params });
 				throw redirect({ to: "/repositories" });
 			}
 			throw e;
 		}
 		const file = analysis.fileResults.find((f) => f.filename === deps.path);
-		if (!file) throw redirect({ to: "/repositories/$repository", params });
-		return { file, threshold: analysis.threshold, allFiles: analysis.fileResults };
+		if (!file)
+			throw redirect({
+				to: "/repositories/$repository",
+				params,
+				search: { run: deps.run },
+			});
+		return {
+			file,
+			threshold: analysis.threshold,
+			allFiles: analysis.fileResults,
+			windowEnd: analysis.windowEnd,
+		};
 	},
 });
 
 const FILE_TOUR_SEEN_KEY = "gomi:file-tour-seen";
 
 function RouteComponent(): JSX.Element {
-	const { file, threshold, allFiles } = Route.useLoaderData();
+	const { file, threshold, allFiles, windowEnd } = Route.useLoaderData();
 	const { repository } = Route.useParams();
+	const { run } = Route.useSearch();
 	const [showFileTour, setShowFileTour] = useState(
 		() => localStorage.getItem(FILE_TOUR_SEEN_KEY) !== "1",
 	);
@@ -89,6 +103,7 @@ function RouteComponent(): JSX.Element {
 				<Link
 					to="/repositories/$repository"
 					params={{ repository }}
+					search={{ run }}
 					className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors"
 				>
 					<ArrowLeftIcon className="size-4" />
@@ -114,6 +129,11 @@ function RouteComponent(): JSX.Element {
 							<H1 variant="h2" className="truncate">
 								{name}
 							</H1>
+							{run && (
+								<P className="text-muted-foreground text-sm">
+									As analyzed for {fmtRunDate(windowEnd)}
+								</P>
+							)}
 						</div>
 						<div className="flex items-center gap-3">
 							<RiskLabel band={band} score={file.riskScore} size="md" />

@@ -333,8 +333,8 @@ export function toneVsStructure(shap: ShapBreakdown | null | undefined): {
 	return { tone, structure };
 }
 
-// Phrase used inside the summary sentence ("Mainly because of ...").
-const FACTOR_PHRASE: Record<FactorKey, string> = {
+// Phrase used inside a sentence ("Mainly because of ...").
+export const FACTOR_PHRASE: Record<FactorKey, string> = {
 	sentimentContrib: "the tone of its commit messages",
 	complexityContrib: "its code complexity",
 	lowInfoContrib: "how detailed its commit messages are",

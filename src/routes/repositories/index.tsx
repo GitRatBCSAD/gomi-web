@@ -163,6 +163,7 @@ function RouteComponent(): JSX.Element {
 			queryClient.invalidateQueries({ queryKey: ["analyzedRepositories"] });
 			// Drop any cached analysis (staleTime is Infinity) so the repo page loads the new result.
 			queryClient.removeQueries({ queryKey: ["analysis", pendingJob.fullName] });
+			queryClient.removeQueries({ queryKey: ["runs", pendingJob.fullName] });
 			navigate({
 				to: "/repositories/$repository",
 				params: { repository: pendingJob.fullName },
