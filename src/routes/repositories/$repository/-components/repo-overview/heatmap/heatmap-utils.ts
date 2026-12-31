@@ -18,17 +18,6 @@ export type FileInfo = {
 	sentimentOk: number;
 };
 
-export type TreeNode = {
-	name: string;
-	risk?: number;
-	complexity?: number;
-	commits?: number;
-	lowConf?: boolean;
-	band?: RiskBand;
-	dir?: string;
-	children?: TreeNode[];
-};
-
 export function toFileInfo(r: FileRiskResult, scale: RiskScale): FileInfo {
 	const parts = r.filename.split("/");
 	const name = parts.pop() ?? r.filename;
@@ -74,8 +63,6 @@ export const FILTERS: { key: FilterKey; label: string; short: string }[] = [
 	{ key: "acceptable", label: "Acceptable", short: "OK" },
 	{ key: "low-conf", label: "Not enough history", short: "No history" },
 ];
-
-export const DIR_LABEL_HEIGHT = 26;
 
 // risky = High band (score >= threshold), acceptable = Low or Moderate.
 export function categoryOf(band: RiskBand): RiskCategory {

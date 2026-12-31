@@ -1,9 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
-import { hierarchy, treemap, treemapBinary, treemapSquarify } from "d3-hierarchy";
-import type { HierarchyRectangularNode } from "d3-hierarchy";
-import { useMemo, useRef, useState, type JSX } from "react";
+import { useMemo, useState, type JSX } from "react";
 
-import { P } from "@/components/typography";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { FileRiskResult } from "@/lib/github/model";
@@ -12,16 +9,9 @@ import type { RiskScale } from "@/lib/interpret";
 import { HeatmapListView } from "./heatmap-list-view";
 import { Tile } from "./heatmap-tile";
 import { HeatmapToolbar } from "./heatmap-toolbar";
-import {
-	DIR_LABEL_HEIGHT,
-	getCategory,
-	toFileInfo,
-	type FilterKey,
-	type SortOption,
-	type TreeNode,
-} from "./heatmap-utils";
-
-const TREEMAP_CAP = 500;
+import { getCategory, toFileInfo, type FilterKey, type SortOption } from "./heatmap-utils";
+import { TreemapDirLabel } from "./treemap-dir-label";
+import { TREEMAP_CAP, useTreemap } from "./treemap-layout";
 
 export function Heatmap(props: {
 	fileResults: FileRiskResult[];
@@ -82,74 +72,7 @@ export function Heatmap(props: {
 		[data, activeFilter, search, sort],
 	);
 
-	// ponytail: treemap cap — absolute-positioned tiles can't be virtualized; top N by risk is what matters
-	const treemapFiles = useMemo(() => visible.slice(0, TREEMAP_CAP), [visible]);
-	const isCapped = visible.length > TREEMAP_CAP;
-
-	const [containerWidth, setContainerWidth] = useState(0);
-	const roRef = useRef<ResizeObserver | null>(null);
-
-	const attachRef = (el: HTMLDivElement | null) => {
-		roRef.current?.disconnect();
-		if (!el) return;
-		// Measure now instead of waiting for the observer's first callback, so the first
-		// render after navigation already has tiles.
-		const w = el.getBoundingClientRect().width;
-		if (w > 0) setContainerWidth((prev) => (prev === w ? prev : w));
-		roRef.current = new ResizeObserver(([entry]) => {
-			const { width } = entry.contentRect;
-			if (width > 0) setContainerWidth(width);
-		});
-		roRef.current.observe(el);
-	};
-
-	const contentHeight = useMemo(() => {
-		if (!containerWidth || !treemapFiles.length) return 400;
-		return Math.max(400, Math.ceil((treemapFiles.length * 20000) / containerWidth));
-	}, [containerWidth, treemapFiles.length]);
-
-	const { leaves, dirNodes } = useMemo(() => {
-		if (!containerWidth || !treemapFiles.length) {
-			return { leaves: [], dirNodes: [] };
-		}
-
-		const dirs = [...new Set(treemapFiles.map((f) => f.dir))];
-		const root = hierarchy<TreeNode>({
-			name: "root",
-			children: dirs.map((dir) => ({
-				name: dir,
-				children: treemapFiles.filter((f) => f.dir === dir).map((f) => ({ ...f })),
-			})),
-		})
-			// ponytail: flat count — size encodes file count, color encodes risk; complexity weighting caused 6:1 area ratios that crushed small dirs
-			.sum((d) => (d.children ? 0 : 1))
-			.sort((a, b) => {
-				if (sort === "risk-desc") return (b.data.risk ?? 0) - (a.data.risk ?? 0);
-				if (sort === "risk-asc") return (a.data.risk ?? 0) - (b.data.risk ?? 0);
-				if (sort === "complexity-desc")
-					return (b.data.complexity ?? 0) - (a.data.complexity ?? 0);
-				if (sort === "commits-desc") return (b.data.commits ?? 0) - (a.data.commits ?? 0);
-				if (sort === "name-asc")
-					return (a.data.name ?? "").localeCompare(b.data.name ?? "");
-				return 0;
-			});
-
-		treemap<TreeNode>()
-			.size([containerWidth, contentHeight])
-			.paddingOuter(6)
-			.paddingTop((n) => (n.depth === 0 ? 6 : DIR_LABEL_HEIGHT))
-			.paddingInner(3)
-			// ponytail: binary at depth 0 gives dirs a 2D grid placement; squarify within each dir keeps files squarish
-			.tile((node, x0, y0, x1, y1) => {
-				if (node.depth === 0) treemapBinary(node, x0, y0, x1, y1);
-				else treemapSquarify(node, x0, y0, x1, y1);
-			})(root);
-
-		return {
-			leaves: root.leaves() as HierarchyRectangularNode<TreeNode>[],
-			dirNodes: (root.children ?? []) as HierarchyRectangularNode<TreeNode>[],
-		};
-	}, [containerWidth, contentHeight, treemapFiles, sort]);
+	const { ref, height, tiles, dirs, isCapped } = useTreemap(visible, sort === "name-asc");
 
 	return (
 		<TooltipProvider>
@@ -180,34 +103,14 @@ export function Heatmap(props: {
 									. Switch to List to browse all.
 								</div>
 							)}
-							<div
-								ref={attachRef}
-								className="relative w-full"
-								style={{ height: contentHeight }}
-							>
-								{dirNodes.map((d) => (
-									<div
-										key={d.data.name}
-										className="pointer-events-none absolute px-1"
-										style={{
-											left: d.x0,
-											top: d.y0,
-											width: d.x1 - d.x0,
-											height: d.y1 - d.y0,
-										}}
-									>
-										<P
-											className="text-muted-foreground flex items-center truncate font-mono text-xs"
-											style={{ height: DIR_LABEL_HEIGHT }}
-										>
-											{d.data.name || "./"}
-										</P>
-									</div>
+							<div ref={ref} className="relative w-full" style={{ height }}>
+								{dirs.map((d) => (
+									<TreemapDirLabel key={d.name} dir={d} />
 								))}
-								{leaves.map((l) => (
+								{tiles.map((t) => (
 									<Tile
-										key={`${l.data.dir}${l.data.name}`}
-										node={l}
+										key={`${t.file.dir}${t.file.name}`}
+										tile={t}
 										onNavigate={(path) =>
 											navigate({
 												to: "/repositories/$repository/file",

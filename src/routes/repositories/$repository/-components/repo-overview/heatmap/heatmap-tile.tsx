@@ -1,4 +1,3 @@
-import type { HierarchyRectangularNode } from "d3-hierarchy";
 import type { JSX } from "react";
 
 import { P } from "@/components/typography";
@@ -6,7 +5,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { RISK_BANDS, percentileLabel } from "@/lib/interpret";
 import { cn } from "@/lib/utils";
 
-import type { TreeNode } from "./heatmap-utils";
+import type { FileInfo } from "./heatmap-utils";
+import type { FileTile } from "./treemap-layout";
 
 export function SentimentBar(props: {
 	risky: number;
@@ -33,17 +33,14 @@ export function SentimentBar(props: {
 }
 
 export function Tile(props: {
-	node: HierarchyRectangularNode<TreeNode>;
+	tile: FileTile<FileInfo>;
 	onNavigate: (path: string) => void;
 }): JSX.Element {
-	const w = props.node.x1 - props.node.x0;
-	const h = props.node.y1 - props.node.y0;
-	const complexity = props.node.data.complexity ?? 0;
-	const commits = props.node.data.commits ?? 0;
-	const lowConf = props.node.data.lowConf ?? false;
-	const name = props.node.data.name ?? "";
-	const dir = props.node.data.dir ?? "";
-	const info = RISK_BANDS[props.node.data.band ?? "insufficient"];
+	const { file, x0, y0, x1, y1 } = props.tile;
+	const w = x1 - x0;
+	const h = y1 - y0;
+	const { name, dir, complexity, commits, lowConf } = file;
+	const info = RISK_BANDS[file.band];
 	const bandText = lowConf ? info.label : `${info.label} risk`;
 	const tooSmall = w < 56 || h < 36;
 	const narrow = w < 120;
@@ -56,8 +53,8 @@ export function Tile(props: {
 					lowConf && "bg-hatch",
 				)}
 				style={{
-					left: props.node.x0,
-					top: props.node.y0,
+					left: x0,
+					top: y0,
 					width: w,
 					height: h,
 					backgroundColor: lowConf ? undefined : info.fill,
