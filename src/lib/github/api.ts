@@ -7,10 +7,12 @@ import { ApiResponseSchema } from "../api";
 import { BACKEND_URL } from "../env";
 import {
 	AnalysisResultSchema,
+	AnalysisRunSchema,
 	AnalyzeJobResponseSchema,
 	JobStatusSchema,
 	RepositoriesResponseSchema,
 	type AnalysisResult,
+	type AnalysisRun,
 	type AnalyzeRepositoryRequest,
 	type JobStatus,
 	type RepositoriesResponse,
@@ -104,10 +106,30 @@ export async function getAnalyzedRepositories(): Promise<string[]> {
 	return parsed.data;
 }
 
-export async function getAnalysis(fullName: string): Promise<AnalysisResult> {
+function repositoryUrl(fullName: string): string {
 	const [owner, repo] = fullName.split("/");
-	const url = `${BACKEND_URL}/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/analysis`;
-	const res = await fetch(url, { credentials: "include" });
+	return `${BACKEND_URL}/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+}
+
+export async function getRuns(fullName: string): Promise<AnalysisRun[]> {
+	const res = await fetch(`${repositoryUrl(fullName)}/runs`, { credentials: "include" });
+	const json = await readJson(res, "Failed to load analysis history");
+	return v.parse(ApiResponseSchema(v.array(AnalysisRunSchema)), json).data;
+}
+
+/** Stored analyses, latest analysis window first. */
+export const getRunsQueryOptions = (fullName: string) =>
+	queryOptions({
+		queryKey: ["runs", fullName],
+		queryFn: () => getRuns(fullName),
+		staleTime: 60 * 1000,
+	});
+
+export async function getAnalysis(fullName: string, run?: string): Promise<AnalysisResult> {
+	const query = run ? `?run=${encodeURIComponent(run)}` : "";
+	const res = await fetch(`${repositoryUrl(fullName)}/analysis${query}`, {
+		credentials: "include",
+	});
 	const json = await readJson(res, "Analysis not found");
 	try {
 		const parsed = v.parse(ApiResponseSchema(AnalysisResultSchema), json);
@@ -118,9 +140,10 @@ export async function getAnalysis(fullName: string): Promise<AnalysisResult> {
 	}
 }
 
-export const getAnalysisQueryOptions = (fullName: string) =>
+/** One stored analysis, or the latest when `run` is omitted. */
+export const getAnalysisQueryOptions = (fullName: string, run?: string) =>
 	queryOptions({
-		queryKey: ["analysis", fullName],
-		queryFn: () => getAnalysis(fullName),
+		queryKey: ["analysis", fullName, run ?? "latest"],
+		queryFn: () => getAnalysis(fullName, run),
 		staleTime: Infinity,
 	});

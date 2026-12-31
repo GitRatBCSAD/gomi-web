@@ -28,6 +28,8 @@ export type AnalyzeRepositoryRequest = {
 	owner: string;
 	repository: string;
 	force?: boolean;
+	/** YYYY-MM-DD: analyze the repository as it was on this date. */
+	asOf?: string;
 };
 
 export const CommitSentimentSchema = v.object({
@@ -71,10 +73,24 @@ export const FileRiskResultSchema = v.object({
 	commitSentiments: v.array(CommitSentimentSchema),
 });
 
+export const AnalysisRunSchema = v.object({
+	id: v.string(),
+	branch: v.string(),
+	headSha: v.string(),
+	windowEnd: v.number(),
+	createdAt: v.number(),
+	threshold: v.nullable(v.number()),
+	modelVersion: v.nullable(v.string()),
+});
+export type AnalysisRun = v.InferOutput<typeof AnalysisRunSchema>;
+
 export const AnalysisResultSchema = v.object({
+	runId: v.string(),
 	repoUrl: v.string(),
 	headSha: v.string(),
 	defaultBranch: v.string(),
+	windowEnd: v.number(),
+	modelVersion: v.nullable(v.string()),
 	threshold: v.number(),
 	fileResults: v.array(FileRiskResultSchema),
 });
