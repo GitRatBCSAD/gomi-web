@@ -7,15 +7,12 @@ import { AnalysisSkeleton } from "@/components/page-skeletons";
 import { H1, P } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { compareAnalyses } from "@/lib/compare";
+import { compareAnalyses, isNewlyHigh, isNoLongerHigh } from "@/lib/compare";
 import { getAnalysisQueryOptions, getRunsQueryOptions } from "@/lib/github/api";
 import { comparisonWarnings, pickRuns } from "@/lib/runs";
 
-import { CHANGE_FILTERS, type ChangeFilter } from "./-components/compare/change-kinds";
-import { ChangeList } from "./-components/compare/change-list";
-import { ChangeMap } from "./-components/compare/change-map";
-import { FileChangeCard } from "./-components/compare/file-change-card";
+import { CHANGE_MARK, isHidden } from "./-components/compare/change-kinds";
+import { RiskDiff } from "./-components/compare/risk-diff";
 import { RunSelect } from "./-components/run-select";
 
 export const Route = createFileRoute("/repositories/$repository/compare")({
@@ -40,12 +37,14 @@ export const Route = createFileRoute("/repositories/$repository/compare")({
 	},
 });
 
-function headline(newlyRisky: number, noLongerRisky: number): string {
-	if (newlyRisky === 0 && noLongerRisky === 0)
-		return "No file crossed the warning line between these two analyses.";
-	const files = (n: number) => `${n.toLocaleString()} ${n === 1 ? "file" : "files"}`;
-	const verb = (n: number, one: string, many: string) => (n === 1 ? one : many);
-	return `${files(newlyRisky)} newly ${verb(newlyRisky, "needs", "need")} attention, and ${files(noLongerRisky)} no longer ${verb(noLongerRisky, "does", "do")}.`;
+const FILTERS = ["all", "riskier", "safer"] as const;
+type Filter = (typeof FILTERS)[number];
+
+function headline(newlyHigh: number, noLongerHigh: number): string {
+	if (newlyHigh === 0 && noLongerHigh === 0)
+		return "No file moved into or out of high risk between these two analyses.";
+	const files = `${newlyHigh.toLocaleString()} ${newlyHigh === 1 ? "file is" : "files are"}`;
+	return `${files} newly high risk, and ${noLongerHigh.toLocaleString()} no longer ${noLongerHigh === 1 ? "is" : "are"}.`;
 }
 
 function RouteComponent(): JSX.Element {
@@ -53,36 +52,34 @@ function RouteComponent(): JSX.Element {
 	const { repository } = Route.useParams();
 	const { path } = Route.useSearch();
 	const navigate = Route.useNavigate();
-	const [filter, setFilter] = useState<ChangeFilter>("all");
+	const [filter, setFilter] = useState<Filter>("all");
 	const [search, setSearch] = useState("");
 
 	const changes = useMemo(() => compareAnalyses(base, head), [base, head]);
-	const counts = useMemo(() => {
-		const result: Record<ChangeFilter, number> = {
-			all: changes.length,
-			"newly-risky": 0,
-			"no-longer-risky": 0,
-			new: 0,
-			removed: 0,
-		};
-		for (const { kind } of changes) if (kind in result) result[kind as ChangeFilter]++;
-		return result;
-	}, [changes]);
-	const visible = useMemo(() => {
-		const term = search.toLowerCase();
-		return changes.filter(
-			(c) => (filter === "all" || c.kind === filter) && c.path.toLowerCase().includes(term),
-		);
-	}, [changes, filter, search]);
+	const hiddenCount = changes.filter((c) => isHidden(c.kind)).length;
+	const counts: Record<Filter, number> = {
+		all: changes.length - hiddenCount,
+		riskier: changes.filter((c) => c.kind === "riskier").length,
+		safer: changes.filter((c) => c.kind === "safer").length,
+	};
+	const [showHidden, setShowHidden] = useState(() =>
+		changes.some((c) => c.path === path && isHidden(c.kind)),
+	);
+	const term = search.toLowerCase();
+	const visible = changes.filter(
+		(c) =>
+			(filter === "all" ? showHidden || !isHidden(c.kind) : c.kind === filter) &&
+			c.path.toLowerCase().includes(term),
+	);
 
-	const selected = path ? changes.find((c) => c.path === path) : undefined;
 	const warnings = comparisonWarnings(picked.base, picked.head);
 	const headIndex = runs.indexOf(picked.head);
 
-	const select = (next?: string) => {
+	const toggle = (file: string) => {
 		navigate({
-			search: (prev) => ({ ...prev, path: next }),
-			resetScroll: next !== undefined,
+			search: (prev) => ({ ...prev, path: file === path ? undefined : file }),
+			replace: true,
+			resetScroll: false,
 		});
 	};
 
@@ -140,7 +137,10 @@ function RouteComponent(): JSX.Element {
 
 			<div className="space-y-1">
 				<P className="text-foreground max-w-4xl text-xl leading-snug font-medium text-balance">
-					{headline(counts["newly-risky"], counts["no-longer-risky"])}
+					{headline(
+						changes.filter(isNewlyHigh).length,
+						changes.filter(isNoLongerHigh).length,
+					)}
 				</P>
 				<P className="text-muted-foreground max-w-4xl text-sm">
 					Scores are partly relative to the rest of the repository, so a file's score can
@@ -148,22 +148,9 @@ function RouteComponent(): JSX.Element {
 				</P>
 			</div>
 
-			{selected && (
-				<FileChangeCard
-					change={selected}
-					repository={repository}
-					baseRun={picked.base.id}
-					headRun={picked.head.id}
-					onClose={() => select()}
-				/>
-			)}
-
-			<Tabs
-				defaultValue={window.matchMedia("(max-width: 639px)").matches ? "list" : "map"}
-				className="border-border bg-card gap-0 overflow-hidden rounded-xl border"
-			>
+			<div className="border-border bg-card overflow-hidden rounded-xl border">
 				<div className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-3">
-					{CHANGE_FILTERS.map(({ key, label }) => (
+					{FILTERS.map((key) => (
 						<Button
 							key={key}
 							size="sm"
@@ -171,9 +158,22 @@ function RouteComponent(): JSX.Element {
 							aria-pressed={filter === key}
 							onClick={() => setFilter(key)}
 						>
-							{label}
+							{key === "all" ? (
+								"All changes"
+							) : (
+								<>
+									<span
+										aria-hidden="true"
+										className="text-xs"
+										style={{ color: CHANGE_MARK[key].ink }}
+									>
+										{CHANGE_MARK[key].mark}
+									</span>
+									{CHANGE_MARK[key].label}
+								</>
+							)}
 							<span className="text-muted-foreground font-mono text-xs tabular-nums">
-								{counts[key]}
+								{counts[key].toLocaleString()}
 							</span>
 						</Button>
 					))}
@@ -184,30 +184,38 @@ function RouteComponent(): JSX.Element {
 						onChange={(e) => setSearch(e.target.value)}
 						className="h-8 min-w-48 flex-1 text-sm"
 					/>
-					<TabsList>
-						<TabsTrigger value="map">Map</TabsTrigger>
-						<TabsTrigger value="list">List</TabsTrigger>
-					</TabsList>
 				</div>
 				{visible.length === 0 ? (
-					<P className="text-muted-foreground flex h-48 items-center justify-center text-sm">
-						No files match the current filter.
+					<P className="text-muted-foreground flex h-32 items-center justify-center text-sm">
+						{term || filter !== "all"
+							? "No files match the current filter."
+							: "No file's risk changed."}
 					</P>
 				) : (
-					<>
-						<TabsContent value="map">
-							<ChangeMap changes={visible} onSelect={select} />
-						</TabsContent>
-						<TabsContent value="list">
-							<ChangeList
-								key={`${filter}:${search}`}
-								changes={visible}
-								onSelect={select}
-							/>
-						</TabsContent>
-					</>
+					<RiskDiff
+						key={`${picked.base.id}:${picked.head.id}:${filter}:${search}`}
+						changes={visible}
+						openPath={path}
+						onToggle={toggle}
+						repository={repository}
+						baseRun={picked.base.id}
+						headRun={picked.head.id}
+					/>
 				)}
-			</Tabs>
+				{filter === "all" && hiddenCount > 0 && (
+					<div className="flex justify-center p-2">
+						<Button
+							variant="ghost"
+							size="sm"
+							aria-expanded={showHidden}
+							onClick={() => setShowHidden(!showHidden)}
+						>
+							{showHidden ? "Hide" : "Show"} {hiddenCount.toLocaleString()}{" "}
+							{hiddenCount === 1 ? "file" : "files"} with no change to compare
+						</Button>
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }

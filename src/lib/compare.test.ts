@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { compareAnalyses, factorChanges } from "./compare";
+import {
+	compareAnalyses,
+	factorChanges,
+	groupByFolder,
+	isNewlyHigh,
+	isNoLongerHigh,
+	mainReason,
+} from "./compare";
 import type { AnalysisResult, AnalysisRun, FileRiskResult, ShapBreakdown } from "./github/model";
 import { comparisonWarnings, defaultPastDate, fmtRunDate, pickRuns, runLabel } from "./runs";
 
@@ -62,6 +69,8 @@ describe("compareAnalyses", () => {
 			"src/worse.ts": 0.4,
 			"better.ts": 0.8,
 			"gone.ts": 0.5,
+			"gone-high.ts": 0.8,
+			"src/edge.ts": 0.599,
 			"up.ts": 0.2,
 			"down.ts": 0.5,
 			"flat.ts": 0.3,
@@ -72,6 +81,8 @@ describe("compareAnalyses", () => {
 			"src/worse.ts": 0.7,
 			"better.ts": 0.5,
 			"added.ts": 0.9,
+			"added-low.ts": 0.1,
+			"src/edge.ts": 0.601,
 			"up.ts": 0.3,
 			"down.ts": 0.4,
 			"flat.ts": 0.301,
@@ -83,13 +94,16 @@ describe("compareAnalyses", () => {
 
 	it("classifies every file from either analysis", () => {
 		expect(Object.fromEntries(changes.map((c) => [c.path, c.kind]))).toEqual({
-			"src/worse.ts": "newly-risky",
-			"woke.ts": "newly-risky",
-			"better.ts": "no-longer-risky",
-			"added.ts": "new",
+			"src/worse.ts": "riskier",
+			"src/edge.ts": "riskier",
+			"woke.ts": "riskier",
+			"added.ts": "riskier",
+			"up.ts": "riskier",
+			"better.ts": "safer",
+			"gone-high.ts": "safer",
+			"down.ts": "safer",
+			"added-low.ts": "new",
 			"gone.ts": "removed",
-			"up.ts": "up",
-			"down.ts": "down",
 			"flat.ts": "same",
 			"quiet.ts": "unscored",
 		});
@@ -101,11 +115,48 @@ describe("compareAnalyses", () => {
 		expect(byPath["added.ts"].delta).toBeNull();
 	});
 
-	it("puts files that newly need attention first and splits paths", () => {
-		expect(changes.slice(0, 2).map((c) => c.kind)).toEqual(["newly-risky", "newly-risky"]);
+	it("finds files that crossed into or out of high risk, including new and removed ones", () => {
+		const paths = (test: typeof isNewlyHigh) =>
+			changes
+				.filter(test)
+				.map((c) => c.path)
+				.sort();
+		expect(paths(isNewlyHigh)).toEqual(["added.ts", "src/edge.ts", "src/worse.ts", "woke.ts"]);
+		expect(paths(isNoLongerHigh)).toEqual(["better.ts", "gone-high.ts"]);
+	});
+
+	it("puts riskier files first and groups them by folder", () => {
+		expect(changes.filter((c) => c.kind === "riskier").map((c) => c.path)).toEqual([
+			"woke.ts",
+			"src/worse.ts",
+			"up.ts",
+			"src/edge.ts",
+			"added.ts",
+		]);
 		expect(changes.at(-1)?.kind).toBe("same");
-		expect(byPath["src/worse.ts"]).toMatchObject({ dir: "src/", name: "worse.ts" });
-		expect(byPath["gone.ts"]).toMatchObject({ dir: "", name: "gone.ts" });
+		const groups = groupByFolder(changes);
+		expect(groups.map((g) => g.dir)).toEqual(["", "src/"]);
+		expect(groups[1].files.map((c) => c.name)).toEqual(["worse.ts", "edge.ts"]);
+	});
+});
+
+describe("mainReason", () => {
+	const withShap = (score: number, breakdown: Partial<ShapBreakdown>) => {
+		const result = analysis({ "a.ts": score });
+		result.fileResults[0].shapBreakdown = { ...shap, ...breakdown };
+		return result;
+	};
+	const before = withShap(0.4, { complexityContrib: 0.9, commitsContrib: 0.1 });
+	const after = withShap(0.5, { complexityContrib: 0.2, commitsContrib: 0.6 });
+
+	it("names the factor that pushed the way the score went", () => {
+		expect(mainReason(compareAnalyses(before, after)[0])).toBe("how often it changed");
+		expect(mainReason(compareAnalyses(after, before)[0])).toBe("how often it changed");
+	});
+
+	it("uses the file's own factors when it is new", () => {
+		const added = withShap(0.9, { complexityContrib: 0.7, commitsContrib: 0.2 });
+		expect(mainReason(compareAnalyses(analysis({}), added)[0])).toBe("its code complexity");
 	});
 });
 
