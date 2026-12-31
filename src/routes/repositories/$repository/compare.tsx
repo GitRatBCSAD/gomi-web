@@ -7,12 +7,14 @@ import { AnalysisSkeleton } from "@/components/page-skeletons";
 import { H1, P } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { compareAnalyses } from "@/lib/compare";
 import { getAnalysisQueryOptions, getRunsQueryOptions } from "@/lib/github/api";
 import { comparisonWarnings, pickRuns } from "@/lib/runs";
 
 import { CHANGE_FILTERS, type ChangeFilter } from "./-components/compare/change-kinds";
 import { ChangeList } from "./-components/compare/change-list";
+import { ChangeMap } from "./-components/compare/change-map";
 import { FileChangeCard } from "./-components/compare/file-change-card";
 import { RunSelect } from "./-components/run-select";
 
@@ -156,7 +158,10 @@ function RouteComponent(): JSX.Element {
 				/>
 			)}
 
-			<div className="border-border bg-card gap-0 overflow-hidden rounded-xl border">
+			<Tabs
+				defaultValue={window.matchMedia("(max-width: 639px)").matches ? "list" : "map"}
+				className="border-border bg-card gap-0 overflow-hidden rounded-xl border"
+			>
 				<div className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-3">
 					{CHANGE_FILTERS.map(({ key, label }) => (
 						<Button
@@ -179,15 +184,30 @@ function RouteComponent(): JSX.Element {
 						onChange={(e) => setSearch(e.target.value)}
 						className="h-8 min-w-48 flex-1 text-sm"
 					/>
+					<TabsList>
+						<TabsTrigger value="map">Map</TabsTrigger>
+						<TabsTrigger value="list">List</TabsTrigger>
+					</TabsList>
 				</div>
 				{visible.length === 0 ? (
 					<P className="text-muted-foreground flex h-48 items-center justify-center text-sm">
 						No files match the current filter.
 					</P>
 				) : (
-					<ChangeList key={`${filter}:${search}`} changes={visible} onSelect={select} />
+					<>
+						<TabsContent value="map">
+							<ChangeMap changes={visible} onSelect={select} />
+						</TabsContent>
+						<TabsContent value="list">
+							<ChangeList
+								key={`${filter}:${search}`}
+								changes={visible}
+								onSelect={select}
+							/>
+						</TabsContent>
+					</>
 				)}
-			</div>
+			</Tabs>
 		</div>
 	);
 }
