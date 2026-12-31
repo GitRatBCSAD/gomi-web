@@ -27,6 +27,7 @@ export function Heatmap(props: {
 	fileResults: FileRiskResult[];
 	scale: RiskScale;
 	repository: string;
+	run?: string;
 	filter?: FilterKey;
 	onFilterChange?: (filter: FilterKey) => void;
 }): JSX.Element {
@@ -211,7 +212,7 @@ export function Heatmap(props: {
 											navigate({
 												to: "/repositories/$repository/file",
 												params: { repository: props.repository },
-												search: { path },
+												search: { path, run: props.run },
 											})
 										}
 									/>
@@ -222,7 +223,11 @@ export function Heatmap(props: {
 				</TabsContent>
 
 				<TabsContent value="list" className="m-0">
-					<HeatmapListView files={visible} repository={props.repository} />
+					<HeatmapListView
+						files={visible}
+						repository={props.repository}
+						run={props.run}
+					/>
 				</TabsContent>
 			</Tabs>
 		</TooltipProvider>
