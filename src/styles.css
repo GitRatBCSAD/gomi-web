@@ -332,6 +332,11 @@ body {
 	--risk-none-fill: #f1f3f5;
 	--risk-none-stripe: #dfe3e7;
 	--risk-none-text: #4f5a63;
+
+	--change-better-fill: #00786f;
+	--change-better-text: #ffffff;
+	--change-better-ink: #006b62;
+	--change-better-tint: #d3ece8;
 }
 
 .dark {
@@ -404,6 +409,11 @@ body {
 	--risk-none-fill: #13181a;
 	--risk-none-stripe: #1d2427;
 	--risk-none-text: #8e9aa0;
+
+	--change-better-fill: #14b8a6;
+	--change-better-text: #062421;
+	--change-better-ink: #4fd1c1;
+	--change-better-tint: #143733;
 }
 
 @utility bg-grid {

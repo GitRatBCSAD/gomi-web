@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, Link, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import * as v from "valibot";
 
 import { stepLabel } from "@/components/analysis-loading-screen";
@@ -61,6 +61,7 @@ function RouteComponent(): JSX.Element {
 		"all" | "risky" | "acceptable" | "low-conf"
 	>("all");
 	const [pendingJobId, setPendingJobId] = useState<string | null>(null);
+	const isPastJob = useRef(false);
 	const [jobError, setJobError] = useState<string | null>(null);
 	const [showTour, setShowTour] = useState(() => !localStorage.getItem(REPO_TOUR_KEY));
 
@@ -81,14 +82,29 @@ function RouteComponent(): JSX.Element {
 		[analysis.fileResults, analysis.threshold],
 	);
 
-	const showLatest = useCallback(async () => {
-		// invalidateQueries only marks it stale; the loader's ensureQueryData would still
-		// return the old result. Remove it so the loader fetches the new one.
-		queryClient.removeQueries({ queryKey: ["analysis", repository] });
-		await queryClient.invalidateQueries({ queryKey: ["runs", repository] });
-		await navigate({ search: {} });
-		await router.invalidate();
-	}, [navigate, queryClient, repository, router]);
+	const showResult = useCallback(
+		async (pastRun?: string) => {
+			// invalidateQueries only marks it stale; the loader's ensureQueryData would still
+			// return the old result. Remove it so the loader fetches the new one.
+			queryClient.removeQueries({ queryKey: ["analysis", repository] });
+			queryClient.removeQueries({ queryKey: ["runs", repository] });
+			const { length } = await queryClient.fetchQuery(getRunsQueryOptions(repository));
+			if (pastRun && length > 1) {
+				await navigate({
+					to: "/repositories/$repository/compare",
+					params: { repository },
+					search: { base: pastRun },
+				});
+				return;
+			}
+			await navigate({ search: {} });
+			await router.invalidate();
+		},
+		[navigate, queryClient, repository, router],
+	);
+
+	const reportRefreshError = () =>
+		setJobError("The analysis finished, but this page couldn't refresh. Reload to see it.");
 
 	const analyzeMutation = useMutation({
 		mutationFn: analyzeRepository,
@@ -97,7 +113,7 @@ function RouteComponent(): JSX.Element {
 		},
 		onSuccess: (data) => {
 			if (data.type === "cached") {
-				showLatest();
+				showResult().catch(reportRefreshError);
 			} else {
 				setPendingJobId(data.jobId);
 			}
@@ -128,12 +144,14 @@ function RouteComponent(): JSX.Element {
 		const { status } = jobQuery.data;
 		if (status === "done") {
 			setPendingJobId(null);
-			void showLatest();
+			showResult(isPastJob.current ? jobQuery.data.result?.runId : undefined).catch(
+				reportRefreshError,
+			);
 		} else if (status === "failed") {
 			setJobError(jobQuery.data.error ?? "Unknown error");
 			setPendingJobId(null);
 		}
-	}, [jobQuery.data, jobQuery.isError, pendingJobId, showLatest]);
+	}, [jobQuery.data, jobQuery.isError, pendingJobId, showResult]);
 
 	const isBusy = analyzeMutation.isPending || pendingJobId !== null;
 	const currentStep =
@@ -216,6 +234,20 @@ function RouteComponent(): JSX.Element {
 					>
 						Analyze a past date
 					</Button>
+					{runs.length > 1 && (
+						<Button
+							size="sm"
+							nativeButton={false}
+							render={
+								<Link
+									to="/repositories/$repository/compare"
+									params={{ repository }}
+								/>
+							}
+						>
+							Compare analyses
+						</Button>
+					)}
 				</div>
 			</div>
 
@@ -248,6 +280,7 @@ function RouteComponent(): JSX.Element {
 					onConfirm={(asOf) => {
 						setDialog(null);
 						if (!repoMatch) return;
+						isPastJob.current = asOf !== undefined;
 						analyzeMutation.mutate({
 							id: String(repoMatch.id),
 							owner,

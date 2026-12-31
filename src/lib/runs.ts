@@ -62,7 +62,7 @@ export function comparisonWarnings(base: AnalysisRun, head: AnalysisRun): string
 	const gapDays = Math.round((head.windowEnd - base.windowEnd) / DAY);
 	if (head.windowEnd - base.windowEnd < WINDOW_DAYS * DAY) {
 		warnings.push(
-			`These analyses are only ${gapDays} ${gapDays === 1 ? "day" : "days"} apart, so their 6-month windows share many of the same changes and differences will look small.`,
+			`These analyses are only ${gapDays} ${gapDays === 1 ? "day" : "days"} apart, so their 6-month windows share many of the same changes and can hide real differences.`,
 		);
 	}
 	return warnings;
